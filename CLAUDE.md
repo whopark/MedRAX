@@ -61,6 +61,7 @@ process  ──(has tool_calls)──>  execute  ──>  process
 - State is `{messages: Annotated[List[AnyMessage], operator.add]}` — new messages are appended, not replaced.
 - A `MemorySaver` checkpointer (set up in `main.py`) keeps per-thread conversation state.
 - When `log_tools=True`, every batch of tool results is dumped to `logs/tool_calls_<timestamp>.json`.
+- **Findings ledger (`medrax/agent/ledger.py`, SPEC-LEDGER-001)**: each tool result also gets a structured provenance envelope (`tool_name`, `tool_call_id`, `args`, `raw_output`, `provenance_source`, `timestamp`, optional `confidence`, `error`) attached additively to the `ToolMessage` via its `artifact` field (falls back to `additional_kwargs["finding_envelope"]` if the installed langchain lacks `artifact`). `ToolMessage.content` is left as the byte-identical `str(result)`, so `interface.py`'s `eval(message.content)[0]` is unaffected. Envelopes are also persisted to a `FindingsLedger` keyed by `thread_id` (threaded in via the LangGraph `config`, no graph-edge change) and written to `logs/ledger.json` — same `log_dir` and retention as the per-batch logs (it stores the same `raw_output` the logs already hold; DICOM de-identification and rotation are separate, out-of-scope features). `provenance_source` is the upstream model identity (e.g. `chest_xray_classifier` → `DenseNet-121`) via `TOOL_SOURCE_MODEL`, distinct from the tool name. The `log_tools=False` guard skips both the log file and the ledger write.
 
 ### Tool registry pattern (`main.py`)
 
