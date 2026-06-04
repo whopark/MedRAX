@@ -13,7 +13,8 @@ All notable changes to MedRAX are documented here.
   an external `FindingsLedger` keyed by `thread_id` and written to `logs/ledger.json`.
   `ToolMessage.content` is unchanged (`str(result)`), so existing string consumers are
   unaffected. Tool exceptions are now captured into a synthesized error tuple instead
-  of aborting the run. Added `tests/test_ledger.py` (9 oracle tests).
+  of aborting the run. Added `tests/test_ledger.py` (9 oracle tests). Proposed
+  upstream in [bowang-lab/MedRAX#51](https://github.com/bowang-lab/MedRAX/pull/51).
 
 ### Changed
 - `Agent.execute_tools` accepts the LangGraph `config` (typed `RunnableConfig`) to read
