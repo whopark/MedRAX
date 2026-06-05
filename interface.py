@@ -7,6 +7,8 @@ import shutil
 from typing import AsyncGenerator, List, Optional, Tuple
 from gradio import ChatMessage
 
+from medrax.agent.ledger import format_confidence_caveats
+
 
 class ChatInterface:
     """
@@ -141,6 +143,17 @@ class ChatInterface:
                         if content:
                             content = re.sub(r"temp/[^\s]*", "", content)
                             chat_history.append(ChatMessage(role="assistant", content=content))
+                            # SPEC-CONF-001 (T7): surface the deterministic
+                            # low-confidence caveat additively, next to the
+                            # answer. The caveat is a pure, ledger-derived render
+                            # (no message-stream or graph mutation).
+                            caveat = format_confidence_caveats(
+                                self.agent.confidence_caveats(self.current_thread_id)
+                            )
+                            if caveat:
+                                chat_history.append(
+                                    ChatMessage(role="assistant", content=caveat)
+                                )
                             yield chat_history, self.display_file_path, ""
 
                     elif "execute" in event:

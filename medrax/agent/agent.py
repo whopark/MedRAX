@@ -11,7 +11,7 @@ from langchain_core.language_models import BaseLanguageModel
 from langchain_core.tools import BaseTool
 from langchain_core.runnables import RunnableConfig
 
-from .ledger import FindingsLedger, build_envelope, extract_confidence
+from .ledger import FindingsLedger, build_envelope, derive_confidence
 
 _ = load_dotenv()
 
@@ -75,6 +75,7 @@ class Agent:
         system_prompt: str = "",
         log_tools: bool = True,
         log_dir: Optional[str] = "logs",
+        confidence_threshold: float = 0.5,
     ):
         """
         Initialize the Agent.
@@ -86,9 +87,13 @@ class Agent:
             system_prompt (str, optional): System instructions. Defaults to "".
             log_tools (bool, optional): Whether to log tool calls. Defaults to True.
             log_dir (str, optional): Directory to save logs. Defaults to 'logs'.
+            confidence_threshold (float, optional): Strict ``<`` cutoff below which
+                a non-null per-tool confidence is flagged ``low_confidence``
+                (SPEC-CONF-001 REQ-4). Defaults to 0.5.
         """
         self.system_prompt = system_prompt
         self.log_tools = log_tools
+        self.confidence_threshold = confidence_threshold
 
         if self.log_tools:
             self.log_path = Path(log_dir or "logs")
@@ -187,7 +192,8 @@ class Agent:
                 call_args,
                 result,
                 raised=raised,
-                confidence=extract_confidence(result),
+                confidence=derive_confidence(name, result),
+                threshold=self.confidence_threshold,
             )
             envelopes.append(envelope)
 
@@ -207,6 +213,15 @@ class Agent:
         print("Returning to model processing!")
 
         return {"messages": results}
+
+    def confidence_caveats(self, thread_id: Optional[str]) -> List[Dict[str, Any]]:
+        """Deterministic low-confidence caveat summary for a thread (SPEC-CONF-001 REQ-5).
+
+        Delegates to the findings ledger. Returns exactly the low-confidence
+        entries (in call order) for the given ``thread_id``; an additive,
+        ledger-derived read that does NOT touch the message stream or the graph.
+        """
+        return self.ledger.confidence_caveats(thread_id)
 
     def _save_tool_calls(
         self,
